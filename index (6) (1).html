@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Liquid Code: Secure Login</title>
+    <style>
+        :root {
+            --glass-bg: rgba(255, 255, 255, 0.08);
+            --glass-border: rgba(255, 255, 255, 0.15);
+            --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.4);
+            --accent-color: #0A84FF;
+            --admin-color: #FF3B30;
+            --text-color: #ffffff;
+            --terminal-bg: #1e1e1e;
+        }
+
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            height: 100vh;
+            /* Dynamic Background */
+            background: #000 url('https://images.unsplash.com/photo-1550751827-4bd374c3f58b?q=80&w=2070&auto=format&fit=crop') no-repeat center center fixed;
+            background-size: cover;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: var(--text-color);
+            overflow: hidden;
+        }
+
+        .app-container {
+            width: 95%;
+            height: 92%;
+            background: var(--glass-bg);
+            backdrop-filter: blur(40px);
+            -webkit-backdrop-filter: blur(40px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            box-shadow: var(--glass-shadow);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* Header */
+        header {
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--glass-border);
+            background: rgba(0,0,0,0.2);
+        }
+
+        .brand-area { display: flex; align-items: center; gap: 15px; }
+        
+        button {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255,255,255,0.1);
+            padding: 8px 16px;
+            border-radius: 12px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            backdrop-filter: blur(5px);
+            font-weight: 500;
+        }
+        button:hover { background: rgba(255, 255, 255, 0.25); transform: translateY(-1px); }
+        button.primary { background: var(--accent-color); border:none; box-shadow: 0 4px 15px rgba(10, 132, 255, 0.4); }
+
+        /* THE HIDDEN ADMIN BUTTON */
+        #admin-btn {
+            display: none; /* Hidden by default */
+            background: rgba(255, 59, 48, 0.2);
+            border: 1px solid var(--admin-color);
+            color: var(--admin-color);
+            font-weight: bold;
+            box-shadow: 0 0 15px rgba(255, 59, 48, 0.3);
+        }
+        #admin-btn:hover { background: var(--admin-color); color: white; }
+
+        .user-profile {
+            display: flex; align-items: center; gap: 10px;
+            background: rgba(0,0,0,0.3); padding: 5px 15px 5px 5px;
+            border-radius: 50px; border: 1px solid var(--glass-border);
+            cursor: pointer;
+        }
+        .avatar { width: 30px; height: 30px; background: #ccc; border-radius: 50%; }
+
+        /* Workspace */
+        .workspace { display: flex; flex: 1; overflow: hidden; }
+        .pane { flex: 1; display: flex; flex-direction: column; padding: 10px; min-width: 0; }
+        
+        textarea {
+            flex: 1; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--glass-border);
+            border-radius: 16px; color: #eee; padding: 20px;
+            font-family: 'Menlo', monospace; resize: none; outline: none;
+        }
+        iframe { flex: 1; background: white; border-radius: 16px; border: none; }
+
+        /* LOGIN MODAL STYLES */
+        .modal {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); backdrop-filter: blur(15px);
+            z-index: 100; display: none; justify-content: center; align-items: center;
+        }
+        .modal.active { display: flex; }
+        
+        .modal-box {
+            background: #1c1c1e; padding: 30px; border-radius: 20px;
+            border: 1px solid var(--glass-border); text-align: center;
+            width: 340px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+        }
+
+        .modal-box h2 { margin-top:0; color: white; margin-bottom: 20px; }
+
+        input {
+            width: 100%; padding: 12px; margin-bottom: 12px;
+            background: rgba(255,255,255,0.08); border: 1px solid #444;
+            color: white; border-radius: 8px; box-sizing: border-box; outline:none;
+        }
+        input:focus { border-color: var(--accent-color); }
+
+        .divider {
+            margin: 20px 0; color: #666; font-size: 12px; display: flex; align-items: center;
+        }
+        .divider::before, .divider::after {
+            content: ""; flex: 1; height: 1px; background: #333; margin: 0 10px;
+        }
+
+        /* Tech Buttons */
+        .social-btn {
+            width: 100%; padding: 10px; margin-bottom: 8px;
+            border-radius: 8px; border: 1px solid #333;
+            background: rgba(255,255,255,0.05); color: white;
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+            font-size: 14px; font-weight: 500;
+        }
+        .social-btn:hover { background: rgba(255,255,255,0.1); }
+        .icon { width: 18px; height: 18px; fill: white; }
+
+        /* Toast */
+        #toast {
+            position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,0.8); color: white; padding: 10px 20px;
+            border-radius: 50px; opacity: 0; transition: opacity 0.5s;
+        }
+        #toast.show { opacity: 1; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <header>
+        <div class="brand-area">
+            <h3>Liquid Login</h3>
+        </div>
+        <div class="controls">
+            <button id="admin-btn" onclick="activateGodMode()">⚡ ADMIN ACCESS</button>
+            
+            <button class="primary" onclick="runCode()">▶ Run</button>
+            
+            <div class="user-profile" onclick="openLogin()">
+                <div class="avatar" id="avatar-img"></div>
+                <span id="username-display">Sign In</span>
+            </div>
+        </div>
+    </header>
+
+    <div class="workspace">
+        <div class="pane">
+            <textarea id="editor" spellcheck="false" placeholder="// Sign in with 'admin' and '1234' to see the special button..."><h1>Welcome</h1>
+<p>Please sign in on the top right.</p></textarea>
+        </div>
+        <div class="pane">
+            <iframe id="web-frame"></iframe>
+        </div>
+    </div>
+
+    <div class="modal" id="login-modal">
+        <div class="modal-box">
+            <h2>Sign In</h2>
+            
+            <input type="text" id="email-input" placeholder="Email or Username">
+            <input type="password" id="pass-input" placeholder="Password">
+            <button class="primary" style="width:100%" onclick="login('manual')">Continue</button>
+
+            <div class="divider">OR CONNECT WITH</div>
+
+            <button class="social-btn" onclick="login('google')">
+                <span style="font-weight:bold; color:#DB4437">G</span> Continue with Google
+            </button>
+            
+            <button class="social-btn" onclick="login('apple')">
+                <span style="font-weight:bold; color:#fff"></span> Continue with Apple
+            </button>
+            
+            <button class="social-btn" onclick="login('microsoft')">
+                <span style="font-weight:bold; color:#00A4EF">⊞</span> Continue with Microsoft
+            </button>
+            
+            <button class="social-btn" onclick="login('github')">
+                <span style="font-weight:bold; color:#fff">⌨</span> Continue with GitHub
+            </button>
+
+            <button style="width:100%; background:transparent; border:none; margin-top:15px; color:#888;" onclick="closeModal()">Cancel</button>
+        </div>
+    </div>
+
+    <div id="toast">Notification</div>
+</div>
+
+<script>
+    // ==========================================
+    // 🔒 CREDENTIAL CONFIGURATION
+    // Use these to unlock the button!
+    // ==========================================
+    const ADMIN_USER = "admin";
+    const ADMIN_PASS = "1234";
+    // ==========================================
+
+    const editor = document.getElementById('editor');
+    const iframe = document.getElementById('web-frame');
+    const adminBtn = document.getElementById('admin-btn');
+    const modal = document.getElementById('login-modal');
+
+    // Run initial code
+    window.onload = runCode;
+
+    function runCode() {
+        const code = editor.value;
+        const doc = iframe.contentDocument || iframe.contentWindow.document;
+        doc.open();
+        doc.write(code);
+        doc.close();
+    }
+
+    // Modal Controls
+    function openLogin() { modal.classList.add('active'); }
+    function closeModal() { modal.classList.remove('active'); }
+
+    // LOGIN LOGIC
+    function login(method) {
+        let user = "";
+        let isGodMode = false;
+
+        if (method === 'manual') {
+            const emailInput = document.getElementById('email-input').value;
+            const passInput = document.getElementById('pass-input').value;
+
+            // Check if credentials match the Admin secrets
+            if (emailInput === ADMIN_USER && passInput === ADMIN_PASS) {
+                user = "Admin";
+                isGodMode = true;
+            } else {
+                if(!emailInput) return alert("Please enter an email");
+                user = emailInput.split('@')[0];
+            }
+        } 
+        else {
+            // Simulated Social Login
+            const techNames = {
+                'google': 'Google User',
+                'apple': 'Apple User',
+                'microsoft': 'Microsoft User',
+                'github': 'GitHub Dev'
+            };
+            user = techNames[method];
+        }
+
+        // Apply Login State
+        document.getElementById('username-display').innerText = user;
+        document.getElementById('avatar-img').style.backgroundColor = isGodMode ? '#FF3B30' : '#30D158'; // Red for admin, Green for others
+        
+        closeModal();
+
+        // SHOW OR HIDE BUTTON BASED ON RESULT
+        if (isGodMode) {
+            adminBtn.style.display = 'block';
+            showToast("🔓 ADMIN ACCESS GRANTED");
+            // Highlight effect
+            adminBtn.animate([
+                { transform: 'scale(1)' }, { transform: 'scale(1.1)' }, { transform: 'scale(1)' }
+            ], { duration: 400 });
+        } else {
+            adminBtn.style.display = 'none';
+            showToast(`Signed in as ${user}`);
+        }
+    }
+
+    // THE GOD MODE FUNCTION (Admin Only)
+    function activateGodMode() {
+        if(confirm("⚠ ADMIN PANEL:\n\nLoad system source code into editor?")) {
+            editor.value = document.documentElement.outerHTML;
+            runCode();
+            showToast("System Code Loaded");
+        }
+    }
+
+    function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.innerText = msg;
+        t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), 3000);
+    }
+</script>
+</body>
+</html>
